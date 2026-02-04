@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Ocean Control</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { flex-direction: column; padding: 20px; overflow-y: auto; justify-content: flex-start; }
+        .admin-box { width: 100%; max-width: 600px; margin-bottom: 20px; text-align: left; }
+        .grid-controls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 20px; }
+        .btn-ctrl { padding: 15px; border-radius: 12px; border: none; font-weight: bold; cursor: pointer; color: white; transition: 0.2s; }
+        .btn-wait { background: #6c757d; }
+        .btn-next { background: #28a745; }
+        .btn-show { background: #17a2b8; }
+        .btn-end { background: #dc3545; }
+        .btn-ctrl:active { transform: scale(0.95); }
+        .live-score { font-size: 1.5rem; color: #00f2fe; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="admin-box panel show">
+        <h2>🛠️ Ruang Kapten</h2>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <span>Status: <strong id="status-badge" style="color:var(--accent)">-</strong></span>
+            <span>Soal Index: <strong id="idx-badge">0</strong></span>
+        </div>
+        
+        <div class="grid-controls">
+            <button class="btn-ctrl btn-wait" onclick="setStep('waiting')">⏸️ Lobby</button>
+            <button class="btn-ctrl btn-next" onclick="nextQ()">▶️ Soal (Next)</button>
+            <button class="btn-ctrl btn-show" onclick="setStep('leaderboard')">📊 Klasemen</button>
+            <button class="btn-ctrl btn-end" onclick="setStep('finished')">🏁 Selesai</button>
+        </div>
+    </div>
+
+    <div class="admin-box panel show" style="flex: 1;">
+        <h3>Live Data</h3>
+        <div id="admin-list" class="leaderboard-list"></div>
+    </div>
+
+    <script>
+        const pass = sessionStorage.getItem("adminKey");
+        if(pass !== "admin123") {
+            const p = prompt("Password Kapten:");
+            if(p === "admin123") sessionStorage.setItem("adminKey", "admin123");
+            else { alert("Akses Ditolak"); window.location.href = "index.html"; }
+        }
+    </script>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
+        import { getDatabase, ref, update, onValue, set } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyA07qHlQLUoCMVx6Mnfo6sXXT4R_DkV7Yk",
+            authDomain: "ocean-quiz-game.firebaseapp.com",
+            databaseURL: "https://ocean-quiz-game-default-rtdb.firebaseio.com",
+            projectId: "ocean-quiz-game",
+            storageBucket: "ocean-quiz-game.firebasestorage.app",
+            messagingSenderId: "583107573549",
+            appId: "1:583107573549:web:b6a531d1b7303672e345a4",
+            measurementId: "G-NEWN7QQYKF"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        
+        let curIdx = -1;
+
+        window.setStep = (s) => update(ref(db, 'gameState'), { step: s });
+        
+        window.nextQ = () => {
+            curIdx++;
+            update(ref(db, 'gameState'), { step: 'question', qIndex: curIdx });
+        };
+
+        onValue(ref(db, 'gameState'), snap => {
+            const d = snap.val();
+            if(d) {
+                document.getElementById('status-badge').textContent = d.step.toUpperCase();
+                document.getElementById('idx-badge').textContent = d.qIndex;
+                curIdx = d.qIndex;
+            }
+        });
+
+        onValue(ref(db, 'players'), snap => {
+            const d = snap.val();
+            const list = document.getElementById('admin-list');
+            list.innerHTML = '';
+            if(!d) return;
+
+            const sorted = Object.values(d).sort((a,b) => b.score - a.score);
+            sorted.forEach(p => {
+                const div = document.createElement('div');
+                div.className = 'leaderboard-item';
+                div.innerHTML = `<span>${p.name}</span> <span class="live-score">${p.score}</span>`;
+                list.appendChild(div);
+            });
+        });
+    </script>
+</body>
+</html>
